@@ -10,9 +10,6 @@ import { VideoStatus } from '@prisma/client';
 import { PrismaService } from '../../config/database.service';
 import { VIDEO_PROCESSING_QUEUE } from '../../queue/queue.module';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const ffprobeStatic = require('ffprobe-static') as { path: string };
-
 interface VideoMetadata {
   durationMs: number;
   fps: number;
@@ -41,8 +38,6 @@ export class VideoValidationService {
     this.acceptedCodecs = (config.get<string>('ACCEPTED_VIDEO_CODECS') ?? 'h264')
       .split(',')
       .map((c) => c.trim().toLowerCase());
-
-    ffmpeg.setFfprobePath(ffprobeStatic.path);
   }
 
   async validate(videoId: number): Promise<void> {

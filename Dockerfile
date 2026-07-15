@@ -13,6 +13,8 @@ RUN npm run build
 
 FROM node:22-alpine AS production
 
+RUN apk add --no-cache ffmpeg
+
 WORKDIR /app
 
 COPY package*.json ./
