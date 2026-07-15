@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum VideoStatus {
+  PENDING
+  PROCESSING_DETECTION
+  PROCESSING_GPS_SYNC
+  PROCESSING_POSITION
+  PROCESSING_PERSIST
+  COMPLETED
+  FAILED
+}
+
+enum TrackerType {
+  BOTSORT
+  BYTETRACK
+}
+
+enum PoleSide {
+  LEFT
+  RIGHT
+  UNKNOWN
+}
+
+model Video {
+  id                  Int         @id @default(autoincrement())
+  filename            String      @db.VarChar(255)
+  filePath            String      @db.VarChar(500)
+  fileHash            String      @unique @db.Char(64)
+  durationMs          Int?
+  fps                 Float?
+  width               Int?
+  height              Int?
+  tracker             TrackerType @default(BOTSORT)
+  recordedAt          DateTime?
+  status              VideoStatus @default(PENDING)
+  progress            Int         @default(0)
+  errorMessage        String?     @db.Text
+  uploadedAt          DateTime    @default(now())
+  startedProcessingAt DateTime?
+  completedAt         DateTime?
+
+  gpsPoints GpsPoint[]
+  poles     Pole[]
+
+  @@index([status])
+  @@index([uploadedAt])
+  @@index([status, startedProcessingAt])
+}
+
+model GpsPoint {
+  id        Int     @id @default(autoincrement())
+  videoId   Int
+  video     Video   @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  offsetMs  Int
+  latitude  Float
+  longitude Float
+  altitude  Float?
+  speedKmh  Float
+  isOutlier Boolean @default(false)
+
+  @@index([videoId, offsetMs])
+}
+
+model Pole {
+  id                    Int      @id @default(autoincrement())
+  videoId               Int
+  video                 Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  trackId               Int
+  latitude              Float
+  longitude             Float
+  rawMidLatitude        Float
+  rawMidLongitude       Float
+  side                  PoleSide
+  headingDegrees        Float?
+  firstFrameNum         Int
+  lastFrameNum          Int
+  referenceFramePath    String?  @db.VarChar(500)
+  measurementCount      Int
+  avgConfidence         Float
+  positionStdDevMeters  Float
+  lowConfidencePosition Boolean  @default(false)
+  hasElectricity        Boolean  @default(false)
+  plannedForFiber       Boolean  @default(false)
+  installationNotes     String?  @db.VarChar(1000)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  measurements Measurement[]
+
+  @@unique([videoId, trackId])
+  @@index([videoId])
+}
+
+model Measurement {
+  id                Int     @id @default(autoincrement())
+  poleId            Int
+  pole              Pole    @relation(fields: [poleId], references: [id], onDelete: Cascade)
+  frameNumber       Int
+  offsetMs          Int
+  confidence        Float
+  bboxX1            Float
+  bboxY1            Float
+  bboxX2            Float
+  bboxY2            Float
+  cameraLatitude    Float
+  cameraLongitude   Float
+  lowConfidenceSync Boolean
+
+  @@index([poleId])
+  @@index([poleId, frameNumber])
+}
